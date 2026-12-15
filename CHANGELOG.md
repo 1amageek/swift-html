@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 - 2026-12-15
+
+- Equatable state and binding writes skip redundant invalidations outside rendering. Concurrent writers recheck the slot revision before recording a transition.
+- Snapshot decoding uses Foundation's JSONDecoder for supported platforms. Tests cover data, integer bounds and nested values.
+- The portable state fixture checks reentrant comparisons alongside mutation transactions.
+
 ## 0.16.0 - 2026-09-06
 
 | Area | Included |
