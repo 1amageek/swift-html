@@ -216,12 +216,14 @@ struct SwiftHTMLServerClientBoundaryTests {
     }
 
     @Test
-    func clientOwnershipPropagatesToPlainNestedComponents() {
+    func plainNestedMarkupDoesNotCreateAClientBoundary() {
         let artifact = BoundaryClientShell().renderArtifact()
         let componentNames = artifact.hydration.components.map(\.typeName)
 
         #expect(componentNames.contains { $0.hasSuffix(".BoundaryClientShell") })
-        #expect(componentNames.contains("SwiftHTML.Component"))
+        #expect(componentNames.count == 1)
+        #expect(artifact.html.contains("plain"))
+        #expect(BrowserHydrationIndexExporter().export(artifact).nodes.contains { $0.text == "plain" })
         #expect(artifact.diagnostics.isEmpty)
     }
 

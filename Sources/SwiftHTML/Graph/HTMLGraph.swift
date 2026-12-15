@@ -661,6 +661,7 @@ public struct HTMLGraphBuilder {
         let previousEnvironment = environment
         environment = componentEnvironment
 
+        let firstHandler = clientHandlers.handlers.count
         let childID = ServerCapabilityReadContext.withValue(serverCapabilityRecorder) {
             EnvironmentReadContext.withValue(environmentRecorder) {
                 StateContext.withValue(stateContext) {
@@ -746,6 +747,15 @@ public struct HTMLGraphBuilder {
                 path: path,
                 hint: "Read @Server only from ServerComponent, page load, route handlers, or server actions. Pass client-safe values into ClientComponent instead."
             ))
+        }
+
+        // An implicit markup wrapper still contributes its path to descendants.
+        // Only its own behavior requires a distinct browser boundary.
+        if !isExplicitClientComponent, stateSlots.isEmpty, reads.isEmpty,
+           serverCapabilityReads.isEmpty, snapshotErrors.isEmpty,
+           serverSlotsByOwner[componentID] == nil,
+           !clientHandlers.handlers[firstHandler...].contains(where: { $0.componentID == componentID }) {
+            return childID
         }
 
         let nodeID = addNode(kind: .component(componentID), children: [childID])

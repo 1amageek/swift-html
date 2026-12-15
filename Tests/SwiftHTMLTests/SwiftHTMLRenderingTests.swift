@@ -67,7 +67,7 @@ private struct NestedComponentBoundaryRoot: ClientComponent {
 
 private struct NestedComponentBoundaryChild: Component {
     var content: some Component {
-        span { "Nested" }
+        button(.onClick {}) { "Nested" }
     }
 }
 
@@ -183,7 +183,7 @@ struct SwiftHTMLRenderingTests {
     }
 
     @Test
-    func nestedComponentsUseDistinctContentPathsAndComponentIDs() {
+    func nestedHandlerOwnersUseDistinctContentPathsAndComponentIDs() {
         let components = HTMLRenderer().render(NestedComponentBoundaryRoot()).hydration.components
 
         #expect(components.count == 2)

@@ -15,3 +15,14 @@ commit a change only if the slot still has the observed revision (including
 absence). Retry against its current value on conflict. Installing or restoring
 a value must never reuse a live revision. StateInvalidationTests overlaps two
 writers; the portable fixture exercises reentrant comparison.
+
+## Structural descendants in client islands
+
+A nested, implicit Component that contributes only markup must render that markup
+without allocating a separate hydration boundary. The render-local builder owns
+the decision after evaluating content and diagnostics. Keep every explicit
+ClientComponent, state owner, environment or capability reader, handler owner
+(including lifecycle), and server-slot owner. Children retain their own paths,
+identities and event bindings. Branches may gain or lose behavior on a later
+render. Verify initial rendering, nested interactive descendants, updates and
+slot ownership in the hydration tests and the paired browser application.
