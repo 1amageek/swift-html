@@ -184,3 +184,9 @@ callbacks in reverse order and added callbacks in render order after consuming
 the prior mutation batch. Callback mutations remain pending for the next flush.
 Rendering an SSR artifact alone never starts a client lifetime. The browser owner
 starts it after actor startup and ends it before retiring the component.
+
+### Invalidation ownership
+
+State and its projected binding carry the same static equality policy to
+StateStore. The store owns the comparison snapshot and mutation scheduling.
+See [state contracts](../../SPEC.md).

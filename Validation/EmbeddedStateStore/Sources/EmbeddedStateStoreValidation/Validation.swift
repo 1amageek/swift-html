@@ -83,6 +83,9 @@ struct Validation {
         precondition(initial == nil)
         let storedNilWins: String? = store.value(for: slotID, default: "Fallback")
         precondition(storedNilWins == nil)
+        store.set(nil as String?, for: slotID, componentID: componentID)
+        precondition(store.dirtyComponents().isEmpty)
+        precondition(notifications.values().isEmpty)
 
         store.set("Alice" as String?, for: slotID, componentID: componentID)
         let updated: String? = store.value(for: slotID, default: nil)

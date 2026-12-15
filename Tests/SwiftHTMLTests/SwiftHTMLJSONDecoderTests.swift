@@ -60,4 +60,12 @@ struct SwiftHTMLJSONDecoderTests {
         #expect(decoded.baseValue == 42)
         #expect(decoded.derivedValue == "child")
     }
+
+    @Test func decodesExactIntegersAndRejectsTypeConfusion() throws {
+        let value = try SwiftHTMLJSONDecoder.decode(UInt64.self, from: Data("18446744073709551615".utf8))
+        #expect(value == UInt64.max)
+        #expect(throws: DecodingError.self) {
+            try SwiftHTMLJSONDecoder.decode(Bool.self, from: Data("1".utf8))
+        }
+    }
 }

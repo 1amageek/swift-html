@@ -199,14 +199,41 @@ public final class StateStore: Sendable {
         for id: StateSlotID,
         componentID: ComponentID
     ) {
+        set(value, for: id, componentID: componentID, equals: nil)
+    }
+
+    public func set<Value: Sendable & Equatable>(
+        _ value: Value,
+        for id: StateSlotID,
+        componentID: ComponentID
+    ) {
+        set(value, for: id, componentID: componentID, equals: { $0 == $1 })
+    }
+
+    fileprivate func set<Value: Sendable>(
+        _ value: Value,
+        for id: StateSlotID,
+        componentID: ComponentID,
+        equals: (@Sendable (Value, Value) -> Bool)?
+    ) {
+        let context = Self.mutationContext()
+        let isRendering = context.renderingStore === self
+        if !isRendering, let equals {
+            // A skipped write takes effect at this read. Equality is user code
+            // and can itself read state, so never call it while locked.
+            let prior = storage.withLock { storage in
+                storage.values.first { $0.id == id }?.value
+            }
+            if let prior, let current = prior.value(as: Value.self), equals(current, value) {
+                return
+            }
+        }
         let valueType = RuntimeTypeName.reflecting(Value.self)
         // Materialize the generic value before entering Mutex.withLock. The
         // Embedded Debug SIL verifier otherwise extends its borrow across the
         // mutex's deferred unlock path for Optional values.
         let boxedValue = RuntimeValueBox(value)
-        let context = Self.mutationContext()
         let animation = context.animation
-        let isRendering = context.renderingStore === self
         if isRendering, let writes = Self.renderWrites, writes.owner === self {
             writes.record(boxedValue, for: id)
         }
@@ -556,6 +583,8 @@ public struct State<Value: Sendable>: Sendable {
     private let local: LocalStateStorage<Value>
     private let identity: String?
 
+    private let equals: (@Sendable (Value, Value) -> Bool)?
+
     public init(
         wrappedValue: Value,
         identity: StaticString? = nil,
@@ -563,6 +592,26 @@ public struct State<Value: Sendable>: Sendable {
         line: UInt = #line,
         column: UInt = #column
     ) {
+        self.init(wrappedValue, identity: identity, fileID: fileID, line: line,
+                  column: column, equals: nil)
+    }
+
+    public init(
+        wrappedValue: Value,
+        identity: StaticString? = nil,
+        fileID: StaticString = #fileID,
+        line: UInt = #line,
+        column: UInt = #column
+    ) where Value: Equatable {
+        self.init(wrappedValue, identity: identity, fileID: fileID, line: line,
+                  column: column, equals: { $0 == $1 })
+    }
+
+    private init(
+        _ wrappedValue: Value, identity: StaticString?, fileID: StaticString,
+        line: UInt, column: UInt, equals: (@Sendable (Value, Value) -> Bool)?
+    ) {
+        self.equals = equals
         self.initialValue = wrappedValue
         self.identity = identity.map { RuntimeTypeName.sourceFileID($0) }
         self.source = StateSourceLocation(
@@ -582,7 +631,7 @@ public struct State<Value: Sendable>: Sendable {
         nonmutating set {
             guard let context = StateContext.current else { local.set(newValue); return }
             let slot = context.register(source: source, valueType: identity ?? RuntimeTypeName.reflecting(Value.self), identity: identity)
-            context.store.set(newValue, for: slot.id, componentID: context.componentID)
+            context.store.set(newValue, for: slot.id, componentID: context.componentID, equals: equals)
         }
     }
 
@@ -600,6 +649,7 @@ public struct State<Value: Sendable>: Sendable {
         let local = self.local
         let valueType = identity ?? RuntimeTypeName.reflecting(Value.self)
         let identity = self.identity
+        let equals = self.equals
         let ownerContext = StateContext.current
         return Binding(
             get: {
@@ -610,7 +660,7 @@ public struct State<Value: Sendable>: Sendable {
             set: { newValue in
                 guard let context = ownerContext else { local.set(newValue); return }
                 let slot = context.register(source: source, valueType: valueType, identity: identity)
-                context.store.set(newValue, for: slot.id, componentID: context.componentID)
+                context.store.set(newValue, for: slot.id, componentID: context.componentID, equals: equals)
             }
         )
     }
