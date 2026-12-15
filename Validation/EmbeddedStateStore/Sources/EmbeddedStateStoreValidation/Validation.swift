@@ -61,14 +61,41 @@ private final class NotificationCounter: Sendable {
     }
 }
 
+private struct ReentrantCount: Equatable, Sendable {
+    let number: Int
+    let onCompare: @Sendable () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        if lhs.number != rhs.number { rhs.onCompare() }
+        return lhs.number == rhs.number
+    }
+}
+
 @main
 struct Validation {
     static func main() throws {
         try verifyState()
     }
 
+    nonisolated private static func verifyReentrantWrite() {
+        let competing = StateStore()
+        let slot = StateSlotID("reentrant")
+        let owner = ComponentID("counter")
+        let changed = ReentrantCount(number: 1, onCompare: {})
+        let initial = ReentrantCount(number: 0, onCompare: {})
+        let outer = ReentrantCount(number: 1) {
+            competing.set(changed, for: slot, componentID: owner)
+            competing.clearDirtyComponents([owner])
+        }
+        _ = competing.value(for: slot, default: initial)
+        competing.set(outer, for: slot, componentID: owner)
+        precondition(competing.dirtyComponents().isEmpty)
+        precondition(competing.value(for: slot, default: initial).number == 1)
+    }
+
     nonisolated private static func verifyState() throws {
         checkpoint("state verification started")
+        verifyReentrantWrite()
         let slotID = StateSlotID("optional-slot")
         let componentID = ComponentID("optional-component")
         let store = StateStore()

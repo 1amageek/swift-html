@@ -60,6 +60,7 @@ public final class StateStore: Sendable {
         var id: StateSlotID
         var value: RuntimeValueBox
         var valueType: String
+        let revision: UInt64
     }
 
     private struct RestoredValueEntry: Sendable {
@@ -107,6 +108,19 @@ public final class StateStore: Sendable {
 
     private struct Storage: Sendable {
         var values: [ValueEntry] = []
+        // Do not reset on restore. A comparison can outlive the old slot.
+        private var nextRevision: UInt64 = 0
+
+        mutating func write(_ value: RuntimeValueBox, type: String, for id: StateSlotID, at index: Int?) {
+            nextRevision += 1
+            let entry = ValueEntry(id: id, value: value, valueType: type, revision: nextRevision)
+            if let index {
+                values[index] = entry
+            } else {
+                values.append(entry)
+            }
+        }
+
         var restoredValues: [RestoredValueEntry] = []
         var dirtyComponents: [ComponentID] = []
         var invalidationHandler: (@Sendable (ComponentID) -> Void)?
@@ -218,49 +232,52 @@ public final class StateStore: Sendable {
     ) {
         let context = Self.mutationContext()
         let isRendering = context.renderingStore === self
-        if !isRendering, let equals {
-            // A skipped write takes effect at this read. Equality is user code
-            // and can itself read state, so never call it while locked.
-            let prior = storage.withLock { storage in
-                storage.values.first { $0.id == id }?.value
+        let comparison = isRendering ? nil : equals
+        while true {
+            var observed: UInt64?
+            if let comparison {
+                // Equality may read or write state. A no-op linearizes at the
+                // captured read; a write must still match it when committing.
+                let prior = storage.withLock { $0.values.first { $0.id == id } }
+                if let prior, let current = prior.value.value(as: Value.self), comparison(current, value) {
+                    return
+                }
+                observed = prior?.revision
             }
-            if let prior, let current = prior.value(as: Value.self), equals(current, value) {
+            if commit(value, for: id, componentID: componentID, isRendering: isRendering,
+                      animation: context.animation, validate: comparison != nil, revision: observed) {
                 return
             }
         }
+    }
+
+    private func commit<Value: Sendable>(
+        _ value: Value, for id: StateSlotID, componentID: ComponentID,
+        isRendering: Bool, animation: TransactionAnimation?, validate: Bool, revision: UInt64?
+    ) -> Bool {
         let valueType = RuntimeTypeName.reflecting(Value.self)
         // Materialize the generic value before entering Mutex.withLock. The
         // Embedded Debug SIL verifier otherwise extends its borrow across the
         // mutex's deferred unlock path for Optional values.
         let boxedValue = RuntimeValueBox(value)
-        let animation = context.animation
         if isRendering, let writes = Self.renderWrites, writes.owner === self {
             writes.record(boxedValue, for: id)
         }
+        var committed = false
         let invalidationHandler = storage.withLock { storage -> (@Sendable (ComponentID) -> Void)? in
+            let slot = storage.values.firstIndex { $0.id == id }
+            if validate, slot.map({ storage.values[$0].revision }) != revision { return nil }
+            committed = true
             if storage.recordsMutations && !isRendering {
                 storage.mutations.append(Mutation(
                     id: id,
                     componentID: componentID,
-                    previous: storage.values.first { $0.id == id }?.value,
+                    previous: slot.map { storage.values[$0].value },
                     value: boxedValue,
                     animation: animation
                 ))
             }
-            var didUpdateValue = false
-            for index in storage.values.indices {
-                if storage.values[index].id == id {
-                    storage.values[index].value = boxedValue
-                    storage.values[index].valueType = valueType
-                    didUpdateValue = true
-                    break
-                }
-            }
-            if !didUpdateValue {
-                storage.values.append(
-                    ValueEntry(id: id, value: boxedValue, valueType: valueType)
-                )
-            }
+            storage.write(boxedValue, type: valueType, for: id, at: slot)
             storage.restoredValues.removeAll { $0.id == id }
             guard !storage.dirtyComponents.contains(componentID) else {
                 return nil
@@ -269,6 +286,7 @@ public final class StateStore: Sendable {
             return storage.invalidationHandler
         }
         invalidationHandler?(componentID)
+        return committed
     }
 
     public func markDirty(_ componentID: ComponentID) {
@@ -472,17 +490,11 @@ public final class StateStore: Sendable {
                         existingValue = existing
                         return
                     }
-                    storage.values[index] = ValueEntry(
-                        id: id,
-                        value: boxedValue,
-                        valueType: valueType
-                    )
+                    storage.write(boxedValue, type: valueType, for: id, at: index)
                     return
                 }
             }
-            storage.values.append(
-                ValueEntry(id: id, value: boxedValue, valueType: valueType)
-            )
+            storage.write(boxedValue, type: valueType, for: id, at: nil)
         }
         return existingValue ?? value
     }
@@ -504,20 +516,14 @@ public final class StateStore: Sendable {
                         existingValue = existing
                         return
                     }
-                    storage.values[index] = ValueEntry(
-                        id: id,
-                        value: boxedValue,
-                        valueType: valueType
-                    )
+                    storage.write(boxedValue, type: valueType, for: id, at: index)
                     storage.restoredValues.removeAll { entry in
                         entry.id == id && entry.value == snapshot
                     }
                     return
                 }
             }
-            storage.values.append(
-                ValueEntry(id: id, value: boxedValue, valueType: valueType)
-            )
+            storage.write(boxedValue, type: valueType, for: id, at: nil)
             storage.restoredValues.removeAll { entry in
                 entry.id == id && entry.value == snapshot
             }

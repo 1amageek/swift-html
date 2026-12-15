@@ -9,3 +9,9 @@ A changed write records the transition and notifies after unlocking.
 Snapshot decoding follows JSONDecoder, including base64 Data, integer bounds,
 nested containers and inheritance. Test these contracts in StateInvalidationTests,
 SwiftHTMLJSONDecoderTests and the portable state fixture.
+
+Concurrent writes must also obey this rule. After an out-of-lock comparison,
+commit a change only if the slot still has the observed revision (including
+absence). Retry against its current value on conflict. Installing or restoring
+a value must never reuse a live revision. StateInvalidationTests overlaps two
+writers; the portable fixture exercises reentrant comparison.
