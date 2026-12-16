@@ -26,3 +26,13 @@ ClientComponent, state owner, environment or capability reader, handler owner
 identities and event bindings. Branches may gain or lose behavior on a later
 render. Verify initial rendering, nested interactive descendants, updates and
 slot ownership in the hydration tests and the paired browser application.
+
+## Client subtree export
+
+The render graph owns node selection. A client export visits the union of
+mounted component subtrees in graph order, including structural descendants
+needed for reconciliation. Exclude server ancestors and unrelated siblings
+before constructing records. Root parents outside the union become nil.
+Keep original IDs, slot boundaries, first handler ownership, and a separate
+whole-document allocation ceiling even for empty projections. Full export
+remains available. Verify both exports against the same rendered artifacts.

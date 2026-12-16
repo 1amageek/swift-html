@@ -202,6 +202,37 @@ private struct BoundaryFailingClientEnvironmentReader: ClientComponent {
 @Suite
 struct SwiftHTMLServerClientBoundaryTests {
     @Test
+    func clientProjectionKeepsReconciliationAndAllocationIdentity() throws {
+        let exporter = BrowserHydrationIndexExporter()
+        for artifact in [BoundaryServerPage().renderArtifact(), BoundaryOuterClient().renderArtifact(),
+                         BoundaryClientShell().renderArtifact()] {
+            let full = exporter.export(artifact)
+            let projection = exporter.clientSubtrees(in: artifact)
+            let index = projection.index
+            #expect(projection.documentNodeIDUpperBound == full.nodes.last?.id.rawValue)
+            #expect(index.handlers == full.handlers)
+            #expect(index.serverSlots == full.serverSlots)
+            #expect(index.components == full.components)
+            #expect(!index.nodes.contains { $0.text == "server" })
+            var expected = Set<HTMLNodeID>()
+            var pending = full.components.map { $0.nodeID }
+            while let id = pending.popLast() {
+                if expected.insert(id).inserted {
+                    pending += try #require(full.node(id)).childIDs
+                }
+            }
+            #expect(index.nodes.map { $0.id } == full.nodes.filter { expected.contains($0.id) }.map { $0.id })
+            for node in index.nodes {
+                let original = try #require(full.node(node.id))
+                #expect(node.parentID == original.parentID.flatMap { expected.contains($0) ? $0 : nil })
+                #expect(node.childIDs == original.childIDs)
+                #expect(node.fingerprint == original.fingerprint)
+                #expect(node.attributes == original.attributes)
+            }
+        }
+    }
+
+    @Test
     func serverComponentDoesNotCreateHydrationBoundaryForItself() throws {
         let artifact = BoundaryServerPage().renderArtifact()
 

@@ -2,13 +2,48 @@ public struct BrowserHydrationIndexExporter: Sendable {
     public init() {}
 
     public func export(_ artifact: RenderArtifact) -> BrowserHydrationIndex {
-        let parentIDs = parentIDs(in: artifact.graph)
+        export(artifact, clientOnly: false)
+    }
+
+    /// Keeps the full document identity space for future insertions, without
+    /// materializing server-only nodes or indexing their attributes.
+    public func clientSubtrees(in artifact: RenderArtifact) -> (index: BrowserHydrationIndex, documentNodeIDUpperBound: Int?) {
+        let ceiling = artifact.graph.nodes.indices.last
+        guard !artifact.hydration.components.isEmpty else { return (.empty, ceiling) }
+        return (export(artifact, clientOnly: true), ceiling)
+    }
+
+    private func export(_ artifact: RenderArtifact, clientOnly: Bool) -> BrowserHydrationIndex {
+        let graph = artifact.graph
+        var included = Array(repeating: !clientOnly, count: graph.nodes.count)
+        var parentIDs = Array<HTMLNodeID?>(repeating: nil, count: graph.nodes.count)
+        var count = 0
+        if clientOnly {
+            var pending = artifact.hydration.components.map { $0.nodeID }
+            while let id = pending.popLast() {
+                guard !included[id.rawValue] else { continue }
+                included[id.rawValue] = true
+                count += 1
+                let node = graph.node(id)
+                for child in graph.edges[node.firstChild..<(node.firstChild + node.childCount)] {
+                    parentIDs[child.rawValue] = id
+                    pending.append(child)
+                }
+            }
+        } else {
+            count = graph.nodes.count
+            for (offset, node) in graph.nodes.enumerated() {
+                for child in graph.edges[node.firstChild..<(node.firstChild + node.childCount)] {
+                    parentIDs[child.rawValue] = HTMLNodeID(offset)
+                }
+            }
+        }
         let handlerComponents = handlerComponents(in: artifact.clientHandlers)
         var allHandlers: [BrowserHydrationEventBinding] = []
         var nodes: [BrowserHydrationNodeRecord] = []
-        nodes.reserveCapacity(artifact.graph.nodes.count)
+        nodes.reserveCapacity(count)
 
-        for index in artifact.graph.nodes.indices {
+        for index in graph.nodes.indices where included[index] {
             let id = HTMLNodeID(index)
             let attributes = artifact.graph.attributes(of: id)
             let eventBindings = eventBindings(
@@ -53,7 +88,7 @@ public struct BrowserHydrationIndexExporter: Sendable {
         }
 
         return BrowserHydrationIndex(
-            rootID: artifact.rootID,
+            rootID: clientOnly && !included[artifact.rootID.rawValue] ? components[0].nodeID : artifact.rootID,
             nodes: nodes,
             components: components,
             serverSlots: serverSlots,
@@ -61,24 +96,13 @@ public struct BrowserHydrationIndexExporter: Sendable {
         )
     }
 
-    private func parentIDs(in graph: HTMLGraph) -> [HTMLNodeID?] {
-        var result = Array<HTMLNodeID?>(repeating: nil, count: graph.nodes.count)
-        for index in graph.nodes.indices {
-            let parentID = HTMLNodeID(index)
-            for childID in graph.children(of: parentID) {
-                result[childID.rawValue] = parentID
-            }
-        }
-        return result
-    }
-
     private func handlerComponents(
         in manifest: ClientHandlerManifest
-    ) -> [(handlerID: HandlerID, componentID: ComponentID)] {
-        var result: [(handlerID: HandlerID, componentID: ComponentID)] = []
+    ) -> [HandlerID: ComponentID] {
+        var result: [HandlerID: ComponentID] = [:]
         for handler in manifest.handlers {
-            if let componentID = handler.componentID {
-                result.append((handler.id, componentID))
+            if let componentID = handler.componentID, result[handler.id] == nil {
+                result[handler.id] = componentID
             }
         }
         return result
@@ -87,7 +111,7 @@ public struct BrowserHydrationIndexExporter: Sendable {
     private func eventBindings(
         nodeID: HTMLNodeID,
         attributes: [HTMLAttributeRecord],
-        handlerComponents: [(handlerID: HandlerID, componentID: ComponentID)]
+        handlerComponents: [HandlerID: ComponentID]
     ) -> [BrowserHydrationEventBinding] {
         attributes.compactMap { attribute in
             guard
@@ -102,9 +126,7 @@ public struct BrowserHydrationIndexExporter: Sendable {
                 nodeID: nodeID,
                 handlerID: handlerID,
                 eventName: eventName,
-                componentID: handlerComponents.first {
-                    $0.handlerID == handlerID
-                }?.componentID
+                componentID: handlerComponents[handlerID]
             )
         }
     }
