@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0 - 2026-12-16
+
+- Render markup-only descendants of client components without extra hydration boundaries.
+- Export mounted client subtrees directly from the render graph while preserving mount identity and order.
+
 ## 0.18.0 - 2026-12-15
 
 - Equatable state and binding writes skip redundant invalidations outside rendering. Concurrent writers recheck the slot revision before recording a transition.
