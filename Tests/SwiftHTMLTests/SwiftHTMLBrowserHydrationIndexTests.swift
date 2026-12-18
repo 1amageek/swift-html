@@ -248,3 +248,25 @@ struct SwiftHTMLBrowserHydrationIndexTests {
         }
     }
 }
+
+extension SwiftHTMLBrowserHydrationIndexTests {
+    @Test func sortedAndUnsortedIDsKeepFirstOccurrenceAfterRoundTrip() throws {
+        let source = IndexOuterClient().renderArtifact().browserHydrationIndex()
+        let fingerprint = try #require(source.nodes.first).fingerprint
+        func node(_ number: Int, _ label: String) -> BrowserHydrationNodeRecord {
+            .init(id: HTMLNodeID(number), parentID: nil, childIDs: [], role: .text, text: label, fingerprint: fingerprint)
+        }
+        let first = node(-7, "first")
+        let last = node(-7, "last")
+        let sparse = node(Int.max, "sparse")
+        for records in [[first, last, sparse], [sparse, first, last]] {
+            let index = BrowserHydrationIndex(rootID: sparse.id, nodes: records, components: source.components,
+                serverSlots: [], handlers: [])
+            let decoded = try JSONDecoder().decode(BrowserHydrationIndex.self, from: JSONEncoder().encode(index))
+            #expect(decoded.nodes == records)
+            #expect(decoded.node(first.id) == first)
+            #expect(decoded.node(sparse.id) == sparse)
+            #expect(decoded.node(HTMLNodeID(0)) == nil)
+        }
+    }
+}

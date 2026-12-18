@@ -1,23 +1,11 @@
 public struct BrowserHydrationIndex: Sendable, Equatable {
-    private struct NodeIndexEntry: Sendable {
-        let id: HTMLNodeID
-        let sourceOffset: Int
-        let record: BrowserHydrationNodeRecord
-    }
-
-    private struct ComponentIndexEntry: Sendable {
-        let id: ComponentID
-        let sourceOffset: Int
-        let record: BrowserHydrationComponentRecord
-    }
-
     public let rootID: HTMLNodeID
     public let nodes: [BrowserHydrationNodeRecord]
     public let components: [BrowserHydrationComponentRecord]
     public let serverSlots: [ServerSlotRecord]
     public let handlers: [BrowserHydrationEventBinding]
-    private let nodeIndex: [NodeIndexEntry]
-    private let componentIndex: [ComponentIndexEntry]
+    private let nodeIndex: [Int]
+    private let componentIndex: [Int]
 
     public init(
         rootID: HTMLNodeID,
@@ -31,8 +19,8 @@ public struct BrowserHydrationIndex: Sendable, Equatable {
         self.components = components
         self.serverSlots = serverSlots
         self.handlers = handlers
-        self.nodeIndex = Self.makeNodeIndex(nodes)
-        self.componentIndex = Self.makeComponentIndex(components)
+        self.nodeIndex = Self.order(nodes) { $0.id.rawValue }
+        self.componentIndex = Self.order(components) { $0.id.rawValue }
     }
 
     public static let empty = BrowserHydrationIndex(
@@ -44,77 +32,36 @@ public struct BrowserHydrationIndex: Sendable, Equatable {
     )
 
     public func node(_ id: HTMLNodeID) -> BrowserHydrationNodeRecord? {
-        var lowerBound = 0
-        var upperBound = nodeIndex.count
-        while lowerBound < upperBound {
-            let midpoint = lowerBound + (upperBound - lowerBound) / 2
-            if nodeIndex[midpoint].id.rawValue < id.rawValue {
-                lowerBound = midpoint + 1
-            } else {
-                upperBound = midpoint
-            }
-        }
-        guard lowerBound < nodeIndex.count, nodeIndex[lowerBound].id == id else {
-            return nil
-        }
-        return nodeIndex[lowerBound].record
+        Self.find(id.rawValue, in: nodes, order: nodeIndex) { $0.id.rawValue }
     }
 
     public func component(_ id: ComponentID) -> BrowserHydrationComponentRecord? {
-        var lowerBound = 0
-        var upperBound = componentIndex.count
-        while lowerBound < upperBound {
-            let midpoint = lowerBound + (upperBound - lowerBound) / 2
-            if componentIndex[midpoint].id.rawValue < id.rawValue {
-                lowerBound = midpoint + 1
-            } else {
-                upperBound = midpoint
-            }
-        }
-        guard lowerBound < componentIndex.count, componentIndex[lowerBound].id == id else {
-            return nil
-        }
-        return componentIndex[lowerBound].record
+        Self.find(id.rawValue, in: components, order: componentIndex) { $0.id.rawValue }
     }
 
-    private static func makeNodeIndex(
-        _ nodes: [BrowserHydrationNodeRecord]
-    ) -> [NodeIndexEntry] {
-        var result: [NodeIndexEntry] = []
-        result.reserveCapacity(nodes.count)
-        for (sourceOffset, node) in nodes.enumerated() {
-            result.append(NodeIndexEntry(id: node.id, sourceOffset: sourceOffset, record: node))
+    // Exported nodes normally arrive in ID order. Only unsorted input needs
+    // auxiliary storage. Stable sorting keeps the first record for duplicate IDs.
+    private static func order<Record, ID: Comparable>(_ records: [Record], by key: (Record) -> ID) -> [Int] {
+        for i in records.indices.dropFirst() where key(records[i]) < key(records[i - 1]) {
+            return records.indices.sorted { key(records[$0]) < key(records[$1]) }
         }
-        result.sort { left, right in
-            if left.id.rawValue == right.id.rawValue {
-                return left.sourceOffset < right.sourceOffset
-            }
-            return left.id.rawValue < right.id.rawValue
-        }
-        return result
+        return []
     }
 
-    private static func makeComponentIndex(
-        _ components: [BrowserHydrationComponentRecord]
-    ) -> [ComponentIndexEntry] {
-        var result: [ComponentIndexEntry] = []
-        result.reserveCapacity(components.count)
-        for (sourceOffset, component) in components.enumerated() {
-            result.append(
-                ComponentIndexEntry(
-                    id: component.id,
-                    sourceOffset: sourceOffset,
-                    record: component
-                )
-            )
+    private static func find<Record, ID: Comparable>(
+        _ id: ID, in records: [Record], order: [Int], by key: (Record) -> ID
+    ) -> Record? {
+        var lower = 0
+        var upper = records.count
+        while lower < upper {
+            let mid = lower + (upper - lower) / 2
+            let record = records[order.isEmpty ? mid : order[mid]]
+            if key(record) < id { lower = mid + 1 }
+            else { upper = mid }
         }
-        result.sort { left, right in
-            if left.id.rawValue == right.id.rawValue {
-                return left.sourceOffset < right.sourceOffset
-            }
-            return left.id.rawValue < right.id.rawValue
-        }
-        return result
+        guard lower < records.count else { return nil }
+        let result = records[order.isEmpty ? lower : order[lower]]
+        return key(result) == id ? result : nil
     }
 
     #if !hasFeature(Embedded)

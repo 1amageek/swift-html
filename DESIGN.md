@@ -78,3 +78,7 @@ edge execution or a negotiated edge insertion. Failure to meet the placement
 constraint is an error. The output of arbitrary child builders, interactive
 components and client scopes is never admitted. A missing key takes the
 ordinary walk. This contract cannot prove the purity of arbitrary Swift code.
+
+The hydration index owns records for the document lifetime. Lookup uses binary
+search over source order or a permutation of offsets for unsorted inputs.
+No record copies, additional shared state or new fields cross the wire.

@@ -47,3 +47,8 @@ prepublished markup can be reused outside a client island. Preserve slots,
 observation, state, handlers and paths. Report invalid placement and duplicate
 or missing body insertion even in production. Verify direct, erased, repeated,
 nested and mixed interactive siblings on the native graph and web application.
+
+### Hydration lookup storage
+Keep one immutable record array per kind. Auxiliary lookup storage contains only
+source offsets and is empty for sorted input. Preserve first occurrence, sparse
+IDs, original order, serialization and lookup results after decoding.
