@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 - 2026-12-18
+
+- Declare component cache policy with `.automatic`, `.disabled`, `.never`, `.static` and `.versioned`. Earlier spellings remain available.
+- Expose document sharing restrictions on render artifacts so a nested component can require a verified revision or prevent sharing.
+- Preserve source order for hydration lookup and build the offset index only when needed.
+
 ## 0.20.0 - 2026-12-18
 
 - Declare reuse and placement with Component.cache, Component.renderer and their scoped modifiers.

@@ -53,7 +53,7 @@ import PackageDescription
 
 let package = Package(
     dependencies: [
-        .package(url: "https://github.com/1amageek/swift-html.git", from: "0.20.0"),
+        .package(url: "https://github.com/1amageek/swift-html.git", from: "0.21.0"),
     ],
     targets: [
         .target(
