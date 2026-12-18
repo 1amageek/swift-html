@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 - 2026-12-18
+
+- Declare reuse and placement with Component.cache, Component.renderer and their scoped modifiers.
+- Reuse trusted PublishedContent with deployment or publication keys independent of DOM position. Preserve client state, event handlers and hydration boundaries.
+- Wrap a document body with layout(_:) while preserving its head and attributes. Report missing or duplicate body insertion and unsupported placement.
+
 ## 0.19.0 - 2026-12-16
 
 - Render markup-only descendants of client components without extra hydration boundaries.

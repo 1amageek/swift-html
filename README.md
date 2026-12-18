@@ -53,7 +53,7 @@ import PackageDescription
 
 let package = Package(
     dependencies: [
-        .package(url: "https://github.com/1amageek/swift-html.git", from: "0.19.0"),
+        .package(url: "https://github.com/1amageek/swift-html.git", from: "0.20.0"),
     ],
     targets: [
         .target(
@@ -470,7 +470,7 @@ print(artifact.browserHydrationIndex())
 
 ### Reusing published components
 
-> These APIs require the current checkout. SwiftHTML 0.19.0 predates them.
+> Available in SwiftHTML 0.20.0 and later.
 
 Use `cache` to identify reusable public markup and `renderer` to constrain
 where it can render. A matching resource lets SwiftHTML skip the component's
