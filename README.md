@@ -466,7 +466,76 @@ print(artifact.hydration.components)
 print(artifact.browserHydrationIndex())
 ```
 
-`HTMLRenderOptions` controls diagnostic capture, handler closure capture, browser hydration markers, and component environment overrides.
+`HTMLRenderOptions` controls diagnostic capture, handler closure capture, browser hydration markers, component environment overrides, and rendering resources.
+
+### Reusing published components
+
+> These APIs require the current checkout. SwiftHTML 0.19.0 predates them.
+
+Use `cache` to identify reusable public markup and `renderer` to constrain
+where it can render. A matching resource lets SwiftHTML skip the component's
+`content` getter. The host supplies the resources before rendering.
+
+```swift
+import SwiftHTML
+
+struct SiteCredit: Component {
+    static let markup = PublishedContent("<small>Example Press</small>")
+
+    var cache: ComponentCachePolicy { .deployment(namespace: "site.credit") }
+    var renderer: RenderDestination { .automatic }
+    var content: PublishedContent { return Self.markup }
+}
+
+let credit = SiteCredit()
+let deployment = "build-42"
+if let key = credit.cache.key(deployment: deployment, publication: nil) {
+    let resources = ComponentResources(deployment: deployment, entries: [key: SiteCredit.markup])
+    let options = HTMLRenderOptions.production.withResources(resources)
+    let shared = credit.renderArtifact(options: options)
+    let local = credit.cache(.none).renderer(.origin).renderArtifact(options: options)
+    assert(shared.html == local.html)
+}
+```
+
+| Policy | Behavior |
+|---|---|
+| `.unspecified` (default) | Render normally unless a modifier supplies a policy. |
+| `.none` | Disable reuse for this component. Children keep their own policies. |
+| `.forbidden` | Block reuse even when another modifier requests it. |
+| `.deployment(namespace:varyingBy:)` | Match the deployment, stable name and ordered public inputs. |
+| `.publication(namespace:varyingBy:)` | Also require a matching, nonempty publication revision. |
+
+Use a unique namespace or supply the component's explicit `componentIdentity`
+as `identity:` when constructing its key. Include every public variation, such
+as language, in `varyingBy`. DOM position and hydration IDs play no role in
+the key. The closest modifier wins for each setting. Overrides cannot drop
+required inputs or weaken a publication check.
+
+Declare the leaf's return type as `PublishedContent` and use an explicit
+`return` as shown above. Reuse is limited to leaves outside client-owned
+scopes. Use trusted HTML literals identical to the
+ordinary output. Keep request-specific links and interactive controls in
+separate siblings. A miss renders normally and never stores the result.
+
+`.automatic` uses the available renderer. Explicit `.origin` and `.edge`
+requirements produce an `invalidPlacement` diagnostic when unsatisfied.
+A host can satisfy `.edge` by binding a deployment resource's `edgeInsertion`
+marker when the deployment matches. The modifier never initiates a network call.
+Hosts can provide the manifest through `HTMLDocument.componentResources`
+and pass it to `withResources(_:edgeDeployment:)` during rendering.
+
+### Wrapping a document body
+
+```swift
+let page = HomeDocument().layout { content in
+    div(.class("site-shell")) { content }
+}
+```
+
+Place `content` exactly once. The wrapper keeps the document head, attributes
+and resources, and shares one render pass with the body. An omitted or repeated
+body produces an `invalidBodyCount` diagnostic.
 
 ## CSS
 
