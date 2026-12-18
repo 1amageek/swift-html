@@ -36,3 +36,14 @@ before constructing records. Root parents outside the union become nil.
 Keep original IDs, slot boundaries, first handler ownership, and a separate
 whole-document allocation ceiling even for empty projections. Full export
 remains available. Verify both exports against the same rendered artifacts.
+
+## Component rendering decisions
+Component.cache and renderer are independent, default to unspecified and automatic,
+and apply to the next component only. The closest modifier wins per attribute.
+Explicit disable and a forbidden declaration cannot be widened. A modifier cannot
+remove a declared variant or weaken publication validation. Do not derive lookup
+keys from graph positions. Never record arbitrary content on a miss. Only closed,
+prepublished markup can be reused outside a client island. Preserve slots,
+observation, state, handlers and paths. Report invalid placement and duplicate
+or missing body insertion even in production. Verify direct, erased, repeated,
+nested and mixed interactive siblings on the native graph and web application.

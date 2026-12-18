@@ -223,6 +223,9 @@ public enum RenderDiagnosticSeverity: Sendable, Equatable {
 }
 
 public enum RenderDiagnosticCode: String, Sendable, Equatable {
+    case invalidPlacement = "swift-html.render.invalid-placement"
+    case unshareableComponent = "swift-html.render.unshareable"
+    case invalidBodyCount = "swift-html.render.body-count"
     case stateOutsideClientComponent = "swift-html.hydration.state-outside-client-component"
     case eventHandlerOutsideClientComponent = "swift-html.hydration.event-handler-outside-client-component"
     case serverOnlyEnvironmentInClientComponent = "swift-html.hydration.server-only-environment-in-client-component"
@@ -473,6 +476,7 @@ public struct HTMLGraphBuilder {
     let stateStore: StateStore
     let options: HTMLRenderOptions
 
+    var bodyInsertions = 0
     private var handlerCounter = 0
     private(set) var comparisonPaths: Set<String> = []
 
@@ -586,7 +590,35 @@ public struct HTMLGraphBuilder {
         return addNode(kind: .document, children: [htmlID])
     }
 
-    mutating func buildComponentNode<C: Component>(_ component: C) -> HTMLNodeID {
+    mutating func reject(_ code: RenderDiagnosticCode, _ message: String) -> HTMLNodeID {
+        diagnostics.append(RenderDiagnostic(code: code, severity: .error, message: message))
+        return buildFallbackNode()
+    }
+
+    mutating func buildComponentNode<C: Component>(_ component: C, policy requested: ComponentCachePolicy = .unspecified,
+                                                    destination: RenderDestination? = nil) -> HTMLNodeID {
+        let policy = component.cache.applying(requested)
+        let placement = destination ?? component.renderer
+        if policy != .unspecified && policy != .none && policy != .forbidden {
+            if C.Content.self == PublishedContent.self && !C._isClientComponent && clientOwnershipDepth == 0 {
+                if let key = policy.key(deployment: options.deployment, publication: options.publication, identity: C.componentIdentity),
+                   let resource = options.resources[key] {
+                    if placement != .origin, resource.insertion != nil,
+                       options.edgeDeployment == key.deployment, key.publication == nil {
+                        return resource.boundToEdge().buildNode(in: &self)
+                    }
+                    if placement == .automatic || placement == options.destination {
+                        return resource.buildNode(in: &self)
+                    }
+                }
+            } else {
+                report(RenderDiagnostic(code: .unshareableComponent, severity: .error,
+                    message: "Only closed public content supports shared rendering"))
+            }
+        }
+        if placement != .automatic && placement != options.destination {
+            return reject(.invalidPlacement, "Component requires a different renderer")
+        }
         let isExplicitClientComponent = C._isClientComponent
         let isServerComponent = C._isServerComponent
         // Standard WASM's runtime demangler cannot safely reflect arbitrarily

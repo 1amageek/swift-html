@@ -60,3 +60,21 @@ and isolation contract.
 
 Changes to a child module's public contract require updating that module design
 and rerunning its direct tests plus the package consumer gates.
+
+## Rendering boundaries
+Component declaration → scoped overrides → graph builder → closed public resource or normal walk.
+The builder consumes each override before descending. The graph keeps ownership of
+paths and document allocation. Uncached and client-owned content uses the existing
+walk. Public resources contain immutable deployment data, never output learned
+from a request. A document body insertion is counted in the builder per render.
+
+The document supplies a ComponentResources manifest. A manifest entry must
+describe precisely the same markup as the leaf's ordinary content. The leaf
+declares a deployment or publication policy, with either a stable namespace
+or its explicit componentIdentity. Include all public inputs in varyingBy.
+A matching deployment can bind an immutable edge insertion. An explicit origin
+override uses the local literal. An explicit edge constraint requires either
+edge execution or a negotiated edge insertion. Failure to meet the placement
+constraint is an error. The output of arbitrary child builders, interactive
+components and client scopes is never admitted. A missing key takes the
+ordinary walk. This contract cannot prove the purity of arbitrary Swift code.

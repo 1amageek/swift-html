@@ -27,6 +27,10 @@ public protocol Component: HTML {
     @ComponentBuilder
     var content: Content { get }
 
+    func _render(in builder: inout HTMLGraphBuilder, policy: ComponentCachePolicy, destination: RenderDestination?) -> HTMLNodeID
+    var cache: ComponentCachePolicy { get }
+    var renderer: RenderDestination { get }
+
     // Render-walk hooks. These are requirements (not plain extension
     // members) so the ClientComponent/ServerComponent refinements override
     // them through the witness table: the walk asks these instead of
@@ -40,6 +44,11 @@ public protocol Component: HTML {
 }
 
 extension Component {
+    public func _render(in builder: inout HTMLGraphBuilder, policy: ComponentCachePolicy, destination: RenderDestination?) -> HTMLNodeID {
+        builder.buildComponentNode(self, policy: policy, destination: destination)
+    }
+    public var cache: ComponentCachePolicy { .unspecified }
+    public var renderer: RenderDestination { .automatic }
     public static var _isClientComponent: Bool { false }
     public static var _isServerComponent: Bool { false }
     public static var componentIdentity: String? { nil }
@@ -57,6 +66,14 @@ extension Never: Component {
 }
 
 public extension Component where Content == Never {
+    func _render(in builder: inout HTMLGraphBuilder, policy: ComponentCachePolicy, destination: RenderDestination?) -> HTMLNodeID {
+        let placement = destination ?? renderer
+        guard placement == .automatic || placement == builder.options.destination else {
+            return builder.reject(.invalidPlacement, "Primitive requires a different renderer")
+        }
+        return builder.append(self)
+    }
+
     /// Primitive components are rendered by their static lowering witness.
     ///
     /// The renderer must not evaluate this property.

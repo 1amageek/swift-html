@@ -4,12 +4,28 @@ public struct HTMLRenderOptions: Sendable {
     public let emitsBrowserHydrationMarkers: Bool
     public let componentEnvironmentOverrides: [String: EnvironmentValues]
 
+    public let edgeDeployment: String?
+    public let destination: RenderDestination
+    public let resources: [ComponentResourceKey: PublishedContent]
+    public let deployment: String
+    public let publication: String?
+
     public init(
         recordsDiagnostics: Bool = true,
         capturesClientHandlerClosures: Bool = true,
         emitsBrowserHydrationMarkers: Bool = false,
-        componentEnvironmentOverrides: [String: EnvironmentValues] = [:]
+        componentEnvironmentOverrides: [String: EnvironmentValues] = [:],
+        edgeDeployment: String? = nil,
+        destination: RenderDestination = .origin,
+        resources: [ComponentResourceKey: PublishedContent] = [:],
+        deployment: String = "",
+        publication: String? = nil
     ) {
+        self.edgeDeployment = edgeDeployment
+        self.destination = destination
+        self.resources = resources
+        self.deployment = deployment
+        self.publication = publication
         self.recordsDiagnostics = recordsDiagnostics
         self.capturesClientHandlerClosures = capturesClientHandlerClosures
         self.emitsBrowserHydrationMarkers = emitsBrowserHydrationMarkers
@@ -24,12 +40,23 @@ public struct HTMLRenderOptions: Sendable {
         emitsBrowserHydrationMarkers: false
     )
 
+    public func withResources(_ manifest: ComponentResources?, edgeDeployment: String? = nil) -> HTMLRenderOptions {
+        guard let manifest else { return self }
+        return HTMLRenderOptions(
+            recordsDiagnostics: recordsDiagnostics, capturesClientHandlerClosures: capturesClientHandlerClosures,
+            emitsBrowserHydrationMarkers: emitsBrowserHydrationMarkers,
+            componentEnvironmentOverrides: componentEnvironmentOverrides, edgeDeployment: edgeDeployment, destination: destination,
+            resources: manifest.entries, deployment: manifest.deployment, publication: manifest.publication
+        )
+    }
+
     public func withBrowserHydrationMarkers() -> HTMLRenderOptions {
         HTMLRenderOptions(
             recordsDiagnostics: recordsDiagnostics,
             capturesClientHandlerClosures: capturesClientHandlerClosures,
             emitsBrowserHydrationMarkers: true,
-            componentEnvironmentOverrides: componentEnvironmentOverrides
+            componentEnvironmentOverrides: componentEnvironmentOverrides,
+            edgeDeployment: edgeDeployment, destination: destination, resources: resources, deployment: deployment, publication: publication
         )
     }
 
@@ -38,7 +65,8 @@ public struct HTMLRenderOptions: Sendable {
             recordsDiagnostics: recordsDiagnostics,
             capturesClientHandlerClosures: capturesClientHandlerClosures,
             emitsBrowserHydrationMarkers: emitsBrowserHydrationMarkers,
-            componentEnvironmentOverrides: componentEnvironmentOverrides
+            componentEnvironmentOverrides: componentEnvironmentOverrides,
+            edgeDeployment: edgeDeployment, destination: destination, resources: resources, deployment: deployment, publication: publication
         )
     }
 
@@ -47,7 +75,8 @@ public struct HTMLRenderOptions: Sendable {
             recordsDiagnostics: recordsDiagnostics,
             capturesClientHandlerClosures: capturesClientHandlerClosures,
             emitsBrowserHydrationMarkers: emitsBrowserHydrationMarkers,
-            componentEnvironmentOverrides: componentEnvironmentOverrides
+            componentEnvironmentOverrides: componentEnvironmentOverrides,
+            edgeDeployment: edgeDeployment, destination: destination, resources: resources, deployment: deployment, publication: publication
         )
     }
 
@@ -58,7 +87,8 @@ public struct HTMLRenderOptions: Sendable {
             recordsDiagnostics: recordsDiagnostics,
             capturesClientHandlerClosures: capturesClientHandlerClosures,
             emitsBrowserHydrationMarkers: emitsBrowserHydrationMarkers,
-            componentEnvironmentOverrides: componentEnvironmentOverrides
+            componentEnvironmentOverrides: componentEnvironmentOverrides,
+            edgeDeployment: edgeDeployment, destination: destination, resources: resources, deployment: deployment, publication: publication
         )
     }
 }

@@ -7,6 +7,7 @@ public protocol HTMLDocument: HTML {
     associatedtype Head: Component
     associatedtype Body: Component
 
+    var componentResources: ComponentResources? { get }
     var htmlAttributes: [HTMLAttribute] { get }
 
     @HTMLBuilder
@@ -19,6 +20,7 @@ public protocol HTMLDocument: HTML {
 }
 
 public extension HTMLDocument {
+    var componentResources: ComponentResources? { nil }
     var htmlAttributes: [HTMLAttribute] { [] }
     var bodyAttributes: [HTMLAttribute] { [] }
 
