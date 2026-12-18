@@ -470,7 +470,7 @@ print(artifact.browserHydrationIndex())
 
 ### Reusing published components
 
-> Available in SwiftHTML 0.20.0 and later.
+> The short policy names apply to the development branch.
 
 Use `cache` to identify reusable public markup and `renderer` to constrain
 where it can render. A matching resource lets SwiftHTML skip the component's
@@ -493,16 +493,18 @@ if let key = credit.cache.key(deployment: deployment, publication: nil) {
     let resources = ComponentResources(deployment: deployment, entries: [key: SiteCredit.markup])
     let options = HTMLRenderOptions.production.withResources(resources)
     let shared = credit.renderArtifact(options: options)
-    let local = credit.cache(.none).renderer(.origin).renderArtifact(options: options)
+    let local = credit.cache(.disabled).renderer(.origin).renderArtifact(options: options)
     assert(shared.html == local.html)
 }
 ```
 
 | Policy | Behavior |
 |---|---|
-| `.unspecified` (default) | Render normally unless a modifier supplies a policy. |
-| `.none` | Disable reuse for this component. Children keep their own policies. |
-| `.forbidden` | Block reuse even when another modifier requests it. |
+| `.automatic` (default) | Render normally unless a modifier supplies a policy. |
+| `.disabled` | Disable reuse here and veto sharing the enclosing output. Children keep their own policies. |
+| `.never` | Block reuse even when another modifier requests it. |
+| `.static` | Allow reuse within one build for the same public input. |
+| `.versioned` | Require a verified data revision in addition to the build and input. |
 | `.deployment(namespace:varyingBy:)` | Match the deployment, stable name and ordered public inputs. |
 | `.publication(namespace:varyingBy:)` | Also require a matching, nonempty publication revision. |
 
@@ -512,7 +514,12 @@ as language, in `varyingBy`. DOM position and hydration IDs play no role in
 the key. The closest modifier wins for each setting. Overrides cannot drop
 required inputs or weaken a publication check.
 
-Declare the leaf's return type as `PublishedContent` and use an explicit
+For ordinary components, `.static` and `.versioned` constrain reuse of the
+complete rendered document through `RenderArtifact.sharing`. Two instances
+of the same component still render independently. These policies do not
+transfer a component, infer its dependencies or cache a closure.
+
+For a registered resource, declare the leaf's return type as `PublishedContent` and use an explicit
 `return` as shown above. Reuse is limited to leaves outside client-owned
 scopes. Use trusted HTML literals identical to the
 ordinary output. Keep request-specific links and interactive controls in

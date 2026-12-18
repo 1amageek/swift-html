@@ -11,9 +11,27 @@ public struct ComponentResourceKey: Hashable, Sendable {
 }
 
 public enum ComponentCachePolicy: Sendable, Equatable {
-    case unspecified
-    case none
-    case forbidden
+    case automatic, disabled, never
+    case `static`, versioned
+
+    @available(*, deprecated, renamed: "automatic")
+    public static var unspecified: Self { .automatic }
+    @available(*, deprecated, renamed: "disabled")
+    public static var none: Self { .disabled }
+    @available(*, deprecated, renamed: "never")
+    public static var forbidden: Self { .never }
+
+    /// Restricts the enclosing document without making child resources inherit this policy.
+    public enum Sharing: Sendable, Equatable {
+        case unrestricted, requiresVersion, prohibited
+    }
+
+    var requiresRegisteredContent: Bool {
+        switch self {
+        case .deployment, .publication: true
+        default: false
+        }
+    }
     case deployment(namespace: String = "", varyingBy: [String] = [])
     case publication(namespace: String = "", varyingBy: [String] = [])
 
@@ -23,6 +41,10 @@ public enum ComponentCachePolicy: Sendable, Equatable {
         let inputs: [String]
         let revision: String?
         switch self {
+        case .static:
+            return Self.deployment().key(deployment: deployment, publication: publication, identity: identity)
+        case .versioned:
+            return Self.publication().key(deployment: deployment, publication: publication, identity: identity)
         case .deployment(let namespace, let values):
             name = namespace
             inputs = values
@@ -41,15 +63,16 @@ public enum ComponentCachePolicy: Sendable, Equatable {
     }
 
     func applying(_ replacement: Self) -> Self {
-        if self == .forbidden || replacement == .forbidden { return .forbidden }
-        if replacement == .unspecified { return self }
-        if replacement == .none || self == .unspecified { return replacement }
+        if self == .never || replacement == .never { return .never }
+        if replacement == .automatic { return self }
+        if replacement == .disabled || self == .automatic || self == .disabled { return replacement }
+        if self == .static && replacement == .versioned { return .versioned }
         // An override cannot drop required inputs or remove a revision check.
         if case .deployment(let name, let inputs) = self,
            case .publication(let other, let values) = replacement, name == other, inputs == values {
             return replacement
         }
-        return self == replacement ? self : .forbidden
+        return self == replacement ? self : .never
     }
 }
 
@@ -91,7 +114,7 @@ public struct ComponentRenderingOverride<Value: Component>: HTMLPrimitive {
 
     public func _render(in builder: inout HTMLGraphBuilder, policy outer: ComponentCachePolicy,
                         destination placement: RenderDestination?) -> HTMLNodeID {
-        let effective = policy == .forbidden || outer == .forbidden ? .forbidden : (policy == .unspecified ? outer : policy)
+        let effective = policy == .never || outer == .never ? .never : (policy == .automatic ? outer : policy)
         return value._render(in: &builder, policy: effective, destination: destination ?? placement)
     }
 }
@@ -102,7 +125,7 @@ public extension Component {
     }
 
     func renderer(_ destination: RenderDestination) -> ComponentRenderingOverride<Self> {
-        ComponentRenderingOverride(value: self, policy: .unspecified, destination: destination)
+        ComponentRenderingOverride(value: self, policy: .automatic, destination: destination)
     }
 }
 

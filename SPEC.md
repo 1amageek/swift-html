@@ -52,3 +52,10 @@ nested and mixed interactive siblings on the native graph and web application.
 Keep one immutable record array per kind. Auxiliary lookup storage contains only
 source offsets and is empty for sorted input. Preserve first occurrence, sparse
 IDs, original order, serialization and lookup results after decoding.
+
+## Document reuse constraints
+A render reports the strongest component restriction, including primitives.
+Automatic leaves the decision to the enclosing document. Static permits reuse
+within a build. Versioned also requires matching published data. Disabled
+vetoes this render, never cannot be relaxed. These constraints do not memoize
+arbitrary subtrees. Only registered literal resources may skip local traversal.

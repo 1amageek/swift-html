@@ -65,6 +65,7 @@ public struct NodeFingerprint: Hashable, Sendable {
 }
 
 struct HTMLGraph: Sendable {
+    var sharing: ComponentCachePolicy.Sharing = .unrestricted
     var nodes: [HTMLNodeRecord]
     var attributes: [HTMLAttributeRecord]
     var edges: [HTMLNodeID]
@@ -348,6 +349,7 @@ public struct HydrationComponentRecord: Sendable, Equatable {
 }
 
 public struct RenderArtifact: Sendable {
+    public var sharing: ComponentCachePolicy.Sharing { graph.sharing }
     public let html: String
     let graph: HTMLGraph
     public let rootID: HTMLNodeID
@@ -595,11 +597,21 @@ public struct HTMLGraphBuilder {
         return buildFallbackNode()
     }
 
-    mutating func buildComponentNode<C: Component>(_ component: C, policy requested: ComponentCachePolicy = .unspecified,
+    mutating func recordSharing(_ policy: ComponentCachePolicy) {
+        switch policy {
+        case .disabled, .never: graph.sharing = .prohibited
+        case .versioned, .publication:
+            if graph.sharing == .unrestricted { graph.sharing = .requiresVersion }
+        default: break
+        }
+    }
+
+    mutating func buildComponentNode<C: Component>(_ component: C, policy requested: ComponentCachePolicy = .automatic,
                                                     destination: RenderDestination? = nil) -> HTMLNodeID {
         let policy = component.cache.applying(requested)
         let placement = destination ?? component.renderer
-        if policy != .unspecified && policy != .none && policy != .forbidden {
+        recordSharing(policy)
+        if policy != .automatic && policy != .disabled && policy != .never {
             if C.Content.self == PublishedContent.self && !C._isClientComponent && clientOwnershipDepth == 0 {
                 if let key = policy.key(deployment: options.deployment, publication: options.publication, identity: C.componentIdentity),
                    let resource = options.resources[key] {
@@ -611,7 +623,7 @@ public struct HTMLGraphBuilder {
                         return resource.buildNode(in: &self)
                     }
                 }
-            } else {
+            } else if policy.requiresRegisteredContent {
                 report(RenderDiagnostic(code: .unshareableComponent, severity: .error,
                     message: "Only closed public content supports shared rendering"))
             }

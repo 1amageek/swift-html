@@ -47,7 +47,7 @@ extension Component {
     public func _render(in builder: inout HTMLGraphBuilder, policy: ComponentCachePolicy, destination: RenderDestination?) -> HTMLNodeID {
         builder.buildComponentNode(self, policy: policy, destination: destination)
     }
-    public var cache: ComponentCachePolicy { .unspecified }
+    public var cache: ComponentCachePolicy { .automatic }
     public var renderer: RenderDestination { .automatic }
     public static var _isClientComponent: Bool { false }
     public static var _isServerComponent: Bool { false }
@@ -67,6 +67,7 @@ extension Never: Component {
 
 public extension Component where Content == Never {
     func _render(in builder: inout HTMLGraphBuilder, policy: ComponentCachePolicy, destination: RenderDestination?) -> HTMLNodeID {
+        builder.recordSharing(cache.applying(policy))
         let placement = destination ?? renderer
         guard placement == .automatic || placement == builder.options.destination else {
             return builder.reject(.invalidPlacement, "Primitive requires a different renderer")

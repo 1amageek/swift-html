@@ -95,3 +95,40 @@ extension ComponentRenderingTests {
         #expect(wrapped.renderer(.edge).renderArtifact(options: paired).hasErrors)
     }
 }
+
+private struct Article: Component {
+    let text: String
+    var cache: ComponentCachePolicy { .versioned }
+    var content: some Component { p(text) }
+}
+
+extension ComponentRenderingTests {
+    @Test func pageConstraintsNeverReplaceSiblingContent() {
+        let pair = div { Article(text: "one"); Article(text: "two") }.cache(.static)
+        let result = pair.renderArtifact(options: .production)
+        #expect(result.html == "<div><p>one</p><p>two</p></div>")
+        #expect(result.sharing == .requiresVersion)
+        #expect(!result.hasErrors)
+        let blocked = div { pair; p("private").cache(.never).cache(.static) }.cache(.versioned)
+        #expect(blocked.renderArtifact(options: .production).sharing == .prohibited)
+        #expect(Article(text: "x").cache(.disabled).cache(.versioned).renderArtifact().sharing == .prohibited)
+        #expect(Article(text: "x").cache(.static).renderArtifact().sharing == .prohibited)
+        #expect(Like().cache(.never).renderArtifact().hydration.componentIDs == Like().renderArtifact().hydration.componentIDs)
+    }
+}
+
+private struct ConditionalArticle: Component {
+    let cache: ComponentCachePolicy
+    var content: some Component { p("article") }
+}
+
+extension ComponentRenderingTests {
+    @Test func aDeclarationCanBeDisabledOrPermanentlyPrivate() {
+        let optional = ConditionalArticle(cache: .disabled)
+        let personal = ConditionalArticle(cache: .never)
+        #expect(optional.renderArtifact().sharing == .prohibited)
+        #expect(optional.cache(.versioned).renderArtifact().sharing == .requiresVersion)
+        #expect(personal.cache(.static).renderArtifact().sharing == .prohibited)
+        #expect(optional.cache(.static).cache(.never).renderArtifact().sharing == .prohibited)
+    }
+}
