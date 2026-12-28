@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0 - 2026-12-28
+
+- Render article Markdown directly in SwiftHTML, with an inspectable document, heading offsets, and custom link and image components. The portable syntax is a subset of Markdown.
+- Register standalone link embeds in order with `.embed(YouTube.self)` or your own `MarkdownEmbed` component. Ordinary links remain links by default.
+- Use `YouTube(videoID:)` independently with a caption and a lazy, privacy-enhanced player. The player supports SwiftWeb rendering without raw inline styles.
+- Exercise the same article rendering path on native Swift, WebAssembly and Embedded WebAssembly.
+
 ## 0.21.0 - 2026-12-18
 
 - Declare component cache policy with `.automatic`, `.disabled`, `.never`, `.static` and `.versioned`. Earlier spellings remain available.
