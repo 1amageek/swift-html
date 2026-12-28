@@ -59,3 +59,25 @@ Automatic leaves the decision to the enclosing document. Static permits reuse
 within a build. Versioned also requires matching published data. Disabled
 vetoes this render, never cannot be relaxed. These constraints do not memoize
 arbitrary subtrees. Only registered literal resources may skip local traversal.
+
+## Markdown and opt-in embedding
+
+The SwiftHTML product exposes Markdown as a synchronous, Sendable Component.
+Accept a String or a reusable Markdown.Document. Parsing has no network, UI,
+global registry, application dependency or render side effects. The same
+source and modifiers must work on native Swift, WASM and Embedded WASM.
+
+| Input or decision | Required result |
+| --- | --- |
+| Article syntax | ATX headings 1–6, paragraphs, soft and hard breaks, emphasis, strong, backtick code, fenced code, flat lists, quotes, rules, HTTP(S) links and images. Normalize CR/LF. Retain unsupported syntax as text. This is a bounded article dialect, not full CommonMark. |
+| Safety | Emit typed elements and escaped text through the existing graph. Reject unsafe destinations before custom rendering. Never interpret source HTML. Limit inline nesting and retain excess content as text. |
+| Inspection | Expose ordered blocks, plain text, links and images independent of embed settings. Avoid parsing rendered HTML. |
+| Configuration | Heading offsets clamp to 1...6. Custom link and image builders receive usable default components. No implicit third-party player. |
+| Embeds | Only a single standalone link in a top-level paragraph is eligible. Try the locally registered MarkdownEmbed types in declaration order. The first successful init(link:) supplies the component. Otherwise render the normal paragraph. Lists, quotes, headings, code, images and prose cannot embed. |
+| YouTube | Independently usable component. Accept only 11 ASCII letters, digits, hyphens or underscores as the video ID. Invalid direct IDs display escaped text only. Link recognition requires a canonical HTTPS www.youtube.com/watch?v= destination and a nonempty plain caption. Preserve the watch link and caption. Render a lazy privacy-enhanced iframe, native preview, no srcdoc and no autoplay. |
+
+MarkdownTests cover the public API, ordered dispatch, escaped text, rejected
+contexts and graph composition. Run the portable consumer with Swift 6.4.1
+and matching SDKs. Verify the Calendar consumer against localized article
+fixtures and the actual embedded Worker. Existing component placement, caching,
+hydration and escaping guarantees apply to provider output.

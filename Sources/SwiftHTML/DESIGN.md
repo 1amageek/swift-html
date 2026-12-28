@@ -190,3 +190,16 @@ starts it after actor startup and ends it before retiring the component.
 State and its projected binding carry the same static equality policy to
 StateStore. The store owns the comparison snapshot and mutation scheduling.
 See [state contracts](../../SPEC.md).
+
+## Markdown composition
+
+Source → immutable Markdown.Document → Markdown → ComponentContent → HTMLGraph.
+The parser owns the article syntax and bounded nesting. The document contains
+values only. A Markdown value owns its ordered list of generic provider
+factories and optional link/image builders. The factories erase results to
+ComponentContent at registration and use static dispatch for each concrete
+type on Embedded. Each render selects a provider locally, before rendering
+ordinary links. Rejection preserves the authored link. Providers own URL
+recognition and presentation. YouTube uses no browser bundle or global state.
+Consumers own editorial rules and CSS. A document can be reused for inspection
+and different displays without retaining a graph or a request.

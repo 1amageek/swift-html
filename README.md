@@ -447,6 +447,45 @@ struct Menu: Component {
 }
 ```
 
+## Markdown and video
+
+```swift
+import SwiftHTML
+
+struct Article: Component {
+    let source: String
+
+    var content: some Component {
+        Markdown(source)
+            .headingOffset(1)
+            .linkTarget(.blank)
+            .embed(YouTube.self)
+    }
+}
+```
+
+Use a separate paragraph for a player, for example
+`[Snow festival](https://www.youtube.com/watch?v=Lcb9YfbMVY4)`.
+Only enable an embed when external previews are appropriate. A lazy iframe
+can contact YouTube before playback. The caption remains a watch link.
+Use `YouTube(videoID: "Lcb9YfbMVY4").caption("Snow festival")` directly
+when composing a page without Markdown.
+
+The portable article dialect supports headings, paragraphs, soft and hard
+breaks, strong and emphasized text, inline and fenced code, block quotes,
+flat ordered and unordered lists, rules, and HTTP(S) links and images.
+Source HTML is text. This is a subset of Markdown. To inspect the blocks,
+links, images or plain text, parse `let document = Markdown.Document(source)`
+and render `Markdown(document)`. Use `.link { link in ... }` and
+`.image { image in ... }` to supply app-specific components. Return the
+provided component to preserve its normal output.
+
+A custom `MarkdownEmbed` implements `init?(link: MarkdownLink)` and
+`var content: some Component`. Chained `.embed(Provider.self)` modifiers
+try providers in order for a paragraph containing exactly one link.
+Returning nil passes the link to the next provider. If none accepts it,
+the paragraph keeps its ordinary link. Registration is local to that value.
+
 ## Rendering
 
 Use `render()` when only the HTML string is needed:
