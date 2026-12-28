@@ -40,6 +40,8 @@ struct ArticleCheck {
         precondition(occurrences("弘前 &amp; &lt;雪&gt;") > 0)
         precondition(occurrences("<ul><li><a href=") > 0)
         precondition(occurrences("<iframe") == 1)
+        precondition(occurrences("YouTube · 弘前 &amp; &lt;雪&gt;") == 1)
+        precondition(occurrences("<figcaption") == 0)
         precondition(occurrences("srcdoc") == 0 && occurrences("autoplay") == 0)
         print("Verified Markdown and YouTube: \(html.utf8.count) bytes")
         #if os(WASI)

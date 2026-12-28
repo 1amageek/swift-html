@@ -44,6 +44,9 @@ struct MarkdownTests {
             markdown
         }.renderArtifact(options: .production).html
         #expect(html.hasPrefix("<div><p><a href=\"\(watch)\">Snow</a></p><strong>Snow</strong><figure"))
+        #expect(html.contains(#"title="YouTube · Snow""#))
+        #expect(!html.contains("<figcaption"))
+        #expect(html.contains("</iframe></figure>"))
         #expect(html.hasSuffix("</figure><p><a href=\"\(watch)\">Snow</a></p></div>"))
         #expect(html.contains("src=\"https://www.youtube-nocookie.com/embed/Lcb9YfbMVY4?playsinline=1\""))
         #expect(html.contains("loading=\"lazy\""))
@@ -80,7 +83,8 @@ struct MarkdownTests {
         #expect(!html.contains(" style="))
         #expect(html.contains("width=\"560\" height=\"315\""))
         #expect(html.contains("href=\"\(watch)\""))
-        #expect(html.contains("A &amp; &lt;B&gt;"))
+        #expect(html.contains("<figcaption><a "))
+        #expect(html.contains(">A &amp; &lt;B&gt;</a></figcaption>"))
         #expect(!YouTube(videoID: "bad<id>").renderArtifact(options: .production).html.contains("<iframe"))
     }
 

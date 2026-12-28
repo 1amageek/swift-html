@@ -53,7 +53,7 @@ import PackageDescription
 
 let package = Package(
     dependencies: [
-        .package(url: "https://github.com/1amageek/swift-html.git", from: "0.22.0"),
+        .package(url: "https://github.com/1amageek/swift-html.git", from: "0.22.1"),
     ],
     targets: [
         .target(
@@ -467,9 +467,9 @@ struct Article: Component {
 Use a separate paragraph for a player, for example
 `[Snow festival](https://www.youtube.com/watch?v=Lcb9YfbMVY4)`.
 Only enable an embed when external previews are appropriate. A lazy iframe
-can contact YouTube before playback. The caption remains a watch link.
-Use `YouTube(videoID: "Lcb9YfbMVY4").caption("Snow festival")` directly
-when composing a page without Markdown.
+can contact YouTube before playback. The Markdown label supplies the iframe
+title. To include a visible watch link below the player, use
+`YouTube(videoID: "Lcb9YfbMVY4").caption("Snow festival")`.
 
 The portable article dialect supports headings, paragraphs, soft and hard
 breaks, strong and emphasized text, inline and fenced code, block quotes,

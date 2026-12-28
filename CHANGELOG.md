@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1 - 2026-12-28
+
+- Use the Markdown link label for the YouTube player title. Only an explicit `.caption(_:)` adds a visible watch link below the player.
+
 ## 0.22.0 - 2026-12-28
 
 - Render article Markdown directly in SwiftHTML, with an inspectable document, heading offsets, and custom link and image components. The portable syntax is a subset of Markdown.

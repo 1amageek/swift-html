@@ -2,14 +2,15 @@
 public struct YouTube: MarkdownEmbed {
     private static let watchPrefix = "https://www.youtube.com/watch?v="
     private let videoID: String
-    private var description: String?
+    private var title: String?
+    private var showsCaption = false
 
     /// Creates a player. An invalid ID is displayed as escaped text without a request.
     public init(videoID: String) {
         self.videoID = videoID
     }
 
-    /// Accepts canonical watch links with a nonempty, plain caption.
+    /// Uses a canonical watch link’s plain label as the player title.
     public init?(link: MarkdownLink) {
         guard link.destination.hasPrefix(Self.watchPrefix),
               link.inlines.count == 1, case .text(let caption) = link.inlines[0],
@@ -17,13 +18,14 @@ public struct YouTube: MarkdownEmbed {
         let id = String(link.destination.dropFirst(Self.watchPrefix.count))
         guard Self.isValid(id) else { return nil }
         videoID = id
-        description = caption
+        title = caption
     }
 
     /// Adds a visible caption linking to the public watch page.
     public func caption(_ title: String) -> Self {
         var player = self
-        player.description = title
+        player.title = title
+        player.showsCaption = true
         return player
     }
 
@@ -38,16 +40,16 @@ public struct YouTube: MarkdownEmbed {
         if Self.isValid(videoID) {
             figure(.class("youtube")) {
                 iframe(
-                    .title(description.map { "YouTube · " + $0 } ?? "YouTube"),
+                    .title(title.map { "YouTube · " + $0 } ?? "YouTube"),
                     .width(560), .height(315),
                     .loading(.lazy), .referrerpolicy("strict-origin-when-cross-origin"),
                     .allow("fullscreen; picture-in-picture"), .attribute("allowfullscreen"),
                     .src("https://www.youtube-nocookie.com/embed/\(videoID)?playsinline=1")
                 )
-                if let description {
+                if showsCaption, let title {
                     figcaption {
                         a(.href(Self.watchPrefix + videoID), .target(.blank), .rel("noopener noreferrer")) {
-                            description
+                            title
                         }
                     }
                 }
