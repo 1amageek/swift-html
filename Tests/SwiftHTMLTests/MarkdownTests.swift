@@ -77,6 +77,8 @@ struct MarkdownTests {
     func player() {
         let html = YouTube(videoID: "Lcb9YfbMVY4").caption("A & <B>").renderArtifact(options: .production).html
         #expect(html.contains("<iframe"))
+        #expect(!html.contains(" style="))
+        #expect(html.contains("width=\"560\" height=\"315\""))
         #expect(html.contains("href=\"\(watch)\""))
         #expect(html.contains("A &amp; &lt;B&gt;"))
         #expect(!YouTube(videoID: "bad<id>").renderArtifact(options: .production).html.contains("<iframe"))

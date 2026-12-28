@@ -39,7 +39,7 @@ public struct YouTube: MarkdownEmbed {
             figure(.class("youtube")) {
                 iframe(
                     .title(description.map { "YouTube · " + $0 } ?? "YouTube"),
-                    .style("display:block;width:100%;aspect-ratio:16/9;border:0"),
+                    .width(560), .height(315),
                     .loading(.lazy), .referrerpolicy("strict-origin-when-cross-origin"),
                     .allow("fullscreen; picture-in-picture"), .attribute("allowfullscreen"),
                     .src("https://www.youtube-nocookie.com/embed/\(videoID)?playsinline=1")
